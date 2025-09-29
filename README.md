@@ -103,3 +103,63 @@ export default defineConfig([
   },
 ])
 ```
+
+
+
+📦 Table Definitions (Summary)
+users
+
+id (PK, UUID)
+
+full_name
+
+email, phone, password
+
+role (enum: admin, retailer, citizen)
+
+
+retailers
+
+id (PK, UUID)
+
+user_id (FK → users.id)
+
+store_name, address, city
+
+verified (boolean)
+
+citizens
+
+id (PK, UUID)
+
+user_id (FK → users.id)
+
+cnic (unique)
+
+address, city
+
+registered_by (FK → retailers.id)
+
+subsidy_quota
+
+id (PK, UUID)
+
+citizen_id (FK → citizens.id)
+
+month_year (YYYY-MM)
+
+total_quota (numeric)
+
+remaining_quota (numeric)
+
+transactions
+
+id (PK, UUID)
+
+citizen_id (FK → citizens.id)
+
+retailer_id (FK → retailers.id)
+
+amount (numeric, how much quota used)
+
+transaction_time (timestamp)
