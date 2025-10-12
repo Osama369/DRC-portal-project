@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuthStore } from './store/authStore';
+import { ToastProvider } from './components/ui/ToastProvider';
 
 // Import pages
 import LoginPage from './pages/auth/LoginPage';
@@ -8,6 +9,7 @@ import RetailerLoginPage from './pages/auth/RetailerLoginPage';
 import AdminDashboard from './pages/admin/Dashboard';
 import AdminRetailersPage from './pages/admin/Retailers';
 import AdminCitizenApplications from './pages/admin/CitizenApplications';
+import AdminTransactions from './pages/admin/Transactions.tsx';
 import RetailerDashboard from './pages/retailer/Dashboard';
 import RetailerRegisterPage from './pages/retailer/Register';
 import RetailerCitizensPage from './pages/retailer/Citizens';
@@ -33,6 +35,7 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ToastProvider>
       <Router>
         <div className="min-h-screen bg-gray-50">
           <Routes>
@@ -75,6 +78,7 @@ function App() {
                       <Route path="retailers" element={<AdminRetailersPage />} />
                       <Route path="citizen-applications" element={<AdminCitizenApplications />} />
                       {/* Add more admin routes here */}
+                      <Route path="transactions" element={<AdminTransactions />} />
                     </Routes>
                   </Layout>
                 </ProtectedRoute>
@@ -108,7 +112,8 @@ function App() {
                 isAuthenticated ? (
                   <Navigate to={`/${user?.role}`} replace />
                 ) : (
-                  <Navigate to="/login" replace />
+                  // Make retailer login the default public entry point
+                  <Navigate to="/login-retailer" replace />
                 )
               }
             />
@@ -118,6 +123,7 @@ function App() {
           </Routes>
         </div>
       </Router>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

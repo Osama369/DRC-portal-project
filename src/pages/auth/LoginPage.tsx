@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, User, Lock } from 'lucide-react';
 import DrcLogo from '../../assets/DRC.jpeg';
 import { useAuthStore } from '../../store/authStore';
+import supabase from '../../lib/supabaseClient';
+import { useToast } from '../../components/ui/ToastProvider';
 import { Button, Input, Card, CardBody } from '../../components/ui';
 import { cn } from '../../utils/cn';
 import type { UserRole } from '../../types';
-import localDb from '../../services/localDb';
 
 const LoginPage: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -19,6 +20,8 @@ const LoginPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
 
   const { login, isAuthenticated } = useAuthStore();
+  const navigate = useNavigate();
+  const { show } = useToast();
 
   // Redirect if already authenticated
   if (isAuthenticated) {
@@ -31,43 +34,108 @@ const LoginPage: React.FC = () => {
     setErrors([]);
 
     try {
-      // TODO: Replace with actual API call
-      // Simulate API call for demo
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      // First try localDb credentials (if user exists)
-      const stored = localDb.getUserByEmailAndPassword(formData.email, formData.password);
-      if (stored) {
-        const user = {
-          id: stored.id,
-          email: stored.email,
-          name: stored.name,
-          role: stored.role as UserRole,
-          isActive: stored.isActive,
-          createdAt: stored.createdAt,
-          updatedAt: stored.updatedAt,
-          cnic: stored.cnic,
-          phone: stored.phone,
-          address: stored.address
-        };
-        login(user as any, 'local-token-' + Date.now());
-      } else {
-        // Mock fallback for demo accounts
-        const mockUser = {
-          id: '1',
+      // If attempting admin login, use Supabase Auth
+      if (formData.role === 'admin') {
+        const { data, error } = await supabase.auth.signInWithPassword({
           email: formData.email,
-          name: formData.email.split('@')[0],
-          role: formData.role,
-          isActive: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          cnic: formData.role !== 'admin' ? '12345-6789012-3' : undefined,
-          phone: '+92-300-1234567',
-          address: 'Karachi, Pakistan',
-        };
+          password: formData.password,
+        });
 
-        const mockToken = 'mock-jwt-token-' + Date.now();
-        
-        login(mockUser, mockToken);
+        if (error) {
+          setErrors([error.message || 'Login failed']);
+          show && show('Admin login failed: ' + (error.message || 'Unknown'), 'error');
+          return;
+        }
+
+        const session = data.session;
+        const supUser = data.user;
+
+        // Try to upsert a profile row (requires anon key permission or RLS policy)
+        try {
+          const profileRes = await supabase.from('profiles').upsert({
+            email: supUser?.email || formData.email,
+            full_name: supUser?.user_metadata?.full_name || (supUser?.email?.split('@')[0]) || 'Admin',
+            role: 'admin',
+            is_active: true,
+          }, { onConflict: 'email' }).select().single();
+
+          if (profileRes.error) {
+            // Non-fatal: still allow login but warn
+            console.warn('Failed to upsert profile after admin login:', profileRes.error.message || profileRes.error);
+          }
+
+          const profile = profileRes.data || {
+            id: supUser?.id || '0',
+            email: supUser?.email,
+            name: supUser?.email?.split('@')[0],
+            role: 'admin',
+            isActive: true,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+
+          const userObj = {
+            id: profile.id || supUser?.id || '0',
+            email: profile.email || supUser?.email,
+            name: profile.full_name || profile.email?.split('@')[0],
+            role: 'admin' as UserRole,
+            isActive: profile.is_active ?? true,
+            createdAt: (profile.created_at as string) || new Date().toISOString(),
+            updatedAt: (profile.updated_at as string) || new Date().toISOString(),
+          } as any;
+
+            login(userObj, session?.access_token || 'supabase-token-' + Date.now());
+            try { if ((userObj.role as string) === 'retailer') navigate('/retailer'); else navigate('/'); } catch (e) { /* ignore */ }
+          show && show('Welcome back, admin', 'success');
+        } catch (err: any) {
+          console.error('Error during admin post-login:', err);
+          setErrors([err?.message || String(err)]);
+        }
+
+        return;
+      }
+
+      // Non-admin flow: attempt Supabase Auth sign-in first
+      try {
+        const { data: signData, error: signError } = await supabase.auth.signInWithPassword({ email: formData.email, password: formData.password });
+        if (signError) {
+          setErrors([signError.message || 'Login failed']);
+          show && show('Login failed: ' + (signError.message || 'Unknown'), 'error');
+          return;
+        }
+
+        const session = signData.session;
+        const supUser = signData.user;
+
+        // Try to find the profile row in 'profiles'
+        let profile: any = null;
+        try {
+          const { data: profileRow, error: profileErr } = await supabase.from('profiles').select('*').eq('email', formData.email).maybeSingle();
+          if (!profileErr) profile = profileRow;
+        } catch (e) {
+          // ignore profile fetch error, we'll still allow login with auth info
+          console.warn('Unable to read profile after sign-in', e);
+        }
+
+        const userObj = {
+          id: profile?.id || supUser?.id || '0',
+          email: profile?.email || supUser?.email,
+          name: profile?.full_name || supUser?.user_metadata?.full_name || (supUser?.email?.split('@')[0]) || '',
+          role: (profile?.role as UserRole) || formData.role,
+          isActive: profile?.is_active ?? true,
+          applicationStatus: profile?.application_status || null,
+          storeName: profile?.metadata?.storeName || null,
+          storeAddress: profile?.metadata?.storeAddress || null,
+          applicationId: profile?.id || null,
+          createdAt: profile?.created_at || new Date().toISOString(),
+          updatedAt: profile?.updated_at || new Date().toISOString(),
+        } as any;
+
+          login(userObj, session?.access_token || 'supabase-token-' + Date.now());
+          try { if ((userObj.role as string) === 'retailer') navigate('/retailer'); else navigate('/'); } catch (e) { /* ignore */ }
+      } catch (e) {
+        console.error('Non-admin login failed', e);
+        setErrors(['Invalid credentials. Please try again.']);
       }
       
     } catch (error) {

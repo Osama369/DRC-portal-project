@@ -68,13 +68,56 @@ const ApplicationReviewModal: React.FC<Props> = ({ application, onClose, onAppro
 
           <div>
             <h4 className="font-medium">Documents</h4>
-            <div className="flex gap-2 flex-wrap mt-2">
-              {application.documents?.cnicCopy ? (
-                <img src={application.documents.cnicCopy} alt="cnic" className="w-28 h-20 object-cover rounded" />
-              ) : <div className="text-xs text-gray-500">CNIC copy not provided</div>}
-              {application.documents?.licenseCopy ? (
-                <img src={application.documents.licenseCopy} alt="license" className="w-28 h-20 object-cover rounded" />
-              ) : <div className="text-xs text-gray-500">License copy not provided</div>}
+            <div className="flex gap-3 flex-wrap mt-2">
+              {/* Prefer top-level documents column, otherwise fallback to metadata.documents */}
+              {/* CNIC */}
+              {(() => {
+                const cnicSrc = (application as any).documents?.cnicCopy || (application as any).metadata?.documents?.cnicCopy;
+                return (
+                  <div className="flex flex-col items-center">
+                    {cnicSrc ? (
+                      <img src={cnicSrc} alt="cnic" className="w-28 h-20 object-cover rounded" />
+                    ) : (
+                      <div className="w-28 h-20 flex items-center justify-center border-2 border-dashed rounded text-xs text-gray-500">CNIC not provided</div>
+                    )}
+                    <div className="text-xs text-gray-500 mt-1">CNIC copy</div>
+                  </div>
+                );
+              })()}
+
+              {/* License */}
+              {(() => {
+                const licSrc = (application as any).documents?.licenseCopy || (application as any).metadata?.documents?.licenseCopy;
+                return (
+                  <div className="flex flex-col items-center">
+                    {licSrc ? (
+                      <img src={licSrc} alt="license" className="w-28 h-20 object-cover rounded" />
+                    ) : (
+                      <div className="w-28 h-20 flex items-center justify-center border-2 border-dashed rounded text-xs text-gray-500">License not provided</div>
+                    )}
+                    <div className="text-xs text-gray-500 mt-1">License copy</div>
+                  </div>
+                );
+              })()}
+
+              {/* Store pictures */}
+              {(() => {
+                const storePics = (application as any).documents?.storePictures || (application as any).metadata?.documents?.storePictures || [];
+                if (storePics && storePics.length) {
+                  return storePics.map((src: string, idx: number) => (
+                    <div key={idx} className="flex flex-col items-center">
+                      <img src={src} alt={`store-pic-${idx}`} className="w-28 h-20 object-cover rounded" />
+                      <div className="text-xs text-gray-500 mt-1">Store photo {idx + 1}</div>
+                    </div>
+                  ));
+                }
+                return (
+                  <div className="flex flex-col items-center">
+                    <div className="w-28 h-20 flex items-center justify-center border-2 border-dashed rounded text-xs text-gray-500">No store photos</div>
+                    <div className="text-xs text-gray-500 mt-1">Store photos</div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

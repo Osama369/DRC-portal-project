@@ -11,6 +11,8 @@ export interface User {
   phone?: string;
   address?: string;
   isActive: boolean;
+  // Optional application status for retailer applicants: 'pending' while awaiting review
+  applicationStatus?: 'pending' | 'approved' | 'rejected';
   createdAt: string;
   updatedAt: string;
 }
@@ -107,10 +109,14 @@ export interface RetailerApplication {
     licenseCopy: string;
     storePictures: string[];
   };
+  // Optional password provided by the applicant so they can log in to check status
+  password?: string;
   location: {
     latitude: number;
     longitude: number;
   };
+  // Whether the application corresponds to an active/created user (false for pending)
+  isActive?: boolean;
   status: 'pending' | 'approved' | 'rejected';
   appliedAt: string;
   reviewedBy?: string;

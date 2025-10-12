@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import type { UserRole } from '../../types';
 
@@ -13,6 +13,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   requiredRole 
 }) => {
   const { isAuthenticated, user, isLoading } = useAuthStore();
+  const location = useLocation();
 
   // Show loading spinner while checking authentication
   if (isLoading) {
@@ -32,6 +33,17 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   if (requiredRole && user.role !== requiredRole) {
     // Redirect to appropriate dashboard based on user's actual role
     return <Navigate to={`/${user.role}`} replace />;
+  }
+
+  // Additional guard: if a retailer logs in but their application is still pending,
+  // restrict them to the retailer dashboard only. Prevent access to other retailer
+  // routes (like register, citizens, transactions) until approved.
+  if (requiredRole === 'retailer' && (user as any)?.applicationStatus === 'pending') {
+    const path = location.pathname || '';
+    const allowed = ['/retailer', '/retailer/', '/retailer/dashboard'];
+    if (!allowed.includes(path)) {
+      return <Navigate to="/retailer/dashboard" replace />;
+    }
   }
 
   return <>{children}</>;

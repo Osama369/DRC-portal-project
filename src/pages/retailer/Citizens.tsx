@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import localDb from '../../services/localDb';
+import supabase from '../../lib/supabaseClient';
+import { useToast } from '../../components/ui/ToastProvider';
 import { Card } from '../../components/ui';
 import CitizenDetailModal from '../../components/retailer/CitizenDetailModal';
+import AllocateTransactionModal from '../../components/retailer/AllocateTransactionModal';
 
 const RetailerCitizensPage: React.FC = () => {
   const [citizens, setCitizens] = useState<any[]>([]);
@@ -9,10 +11,54 @@ const RetailerCitizensPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | string>('all');
   const [selected, setSelected] = useState<any | null>(null);
+  const [allocatingFor, setAllocatingFor] = useState<any | null>(null);
+  const { show } = useToast();
 
-  const load = () => {
-    setCitizens(localDb.getCitizens());
-    setApplications(localDb.getCitizenApplications());
+  const load = async () => {
+    if (!supabase) {
+      setCitizens([]);
+      setApplications([]);
+      return;
+    }
+
+    try {
+      const { data: rows, error } = await supabase.from('profiles').select('*').eq('role', 'citizen');
+      if (error || !Array.isArray(rows)) {
+        console.error('Failed to fetch citizens from Supabase', error);
+        setCitizens([]);
+        setApplications([]);
+        return;
+      }
+
+      const supaCitizens: any[] = [];
+      const supaApps: any[] = [];
+      for (const p of rows) {
+        const item = {
+          id: p.id,
+          name: p.full_name || p.metadata?.name || '',
+          cnic: p.cnic || p.metadata?.cnic || '',
+          phone: p.phone || p.metadata?.phone || '',
+          address: p.metadata?.address || '',
+          status: (p.application_status === 'approved' || p.is_active) ? 'approved' : (p.application_status || 'pending'),
+          picture: p.documents?.picture || p.metadata?.documents?.picture || '',
+          nicPicture: p.documents?.nicPicture || p.metadata?.documents?.nicPicture || '',
+          registeredBy: p.metadata?.registeredBy || '' ,
+          source: p
+        };
+        if (p.application_status === 'approved' || p.is_active || item.status === 'approved') {
+          supaCitizens.push(item);
+        } else {
+          supaApps.push({ id: item.id, name: item.name, cnic: item.cnic, phone: item.phone, address: item.address, status: p.application_status || 'pending', source: p });
+        }
+      }
+
+      setCitizens(supaCitizens);
+      setApplications(supaApps);
+    } catch (err) {
+      console.error('Failed to load citizen profiles from Supabase', err);
+      setCitizens([]);
+      setApplications([]);
+    }
   };
 
   useEffect(() => {
@@ -27,7 +73,8 @@ const RetailerCitizensPage: React.FC = () => {
       cnic: c.cnic,
       phone: c.phone,
       address: c.address,
-      status: c.isActive ? 'active' : 'inactive',
+      // Use 'approved' for finalized records; default to 'pending' if unknown
+      status: (c as any).isActive ? 'approved' : ((c as any).status || 'pending'),
       type: 'citizen',
       source: c
     }));
@@ -54,16 +101,10 @@ const RetailerCitizensPage: React.FC = () => {
 
   // status changes are handled via dedicated flows (admin approval). For retailer view, filter by status above.
 
-  const handleDelete = (record: any) => {
+  const handleDelete = () => {
     if (!confirm('Delete this record?')) return;
-    if (record.type === 'citizen') {
-      localDb.deleteCitizen(record.id);
-    } else {
-      // remove application
-    // NOTE: localDb has no direct delete for applications; reject to mark as deleted
-    localDb.rejectCitizenApplication(record.id, 'Deleted by retailer');
-    }
-    load();
+    // Deletion must be performed on Supabase. For now, show an info message.
+    alert('Deletion is not supported in the client. Please use admin tools or Supabase console to remove records.');
   };
 
   const openDetail = (record: any) => {
@@ -85,8 +126,6 @@ const RetailerCitizensPage: React.FC = () => {
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
           </select>
           <button onClick={load} className="px-3 py-2 bg-primary-600 text-white rounded">Refresh</button>
         </div>
@@ -115,7 +154,7 @@ const RetailerCitizensPage: React.FC = () => {
                   <td className="px-6 py-4 whitespace-nowrap text-sm">
                     <span className={
                       `inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        r.status === 'active' || r.status === 'approved' ? 'bg-green-100 text-green-800' :
+                        r.status === 'approved' ? 'bg-green-100 text-green-800' :
                         r.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
                         r.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'
                       }`
@@ -123,8 +162,9 @@ const RetailerCitizensPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <button onClick={() => openDetail(r)} className="text-primary-600 hover:underline mr-3">View</button>
-                    <button onClick={() => { if (r.type === 'citizen') setSelected(r.source); else alert('Edit not available for applications'); }} className="text-primary-600 hover:underline mr-3">Edit</button>
-                    <button onClick={() => handleDelete(r)} className="text-red-600 hover:underline">Delete</button>
+                    <button onClick={() => { if (r.type === 'citizen') setSelected(r.source); else { show('Edit not available for applications', 'info'); } }} className="text-primary-600 hover:underline mr-3">Edit</button>
+                    <button onClick={() => setAllocatingFor(r.source)} className="text-primary-600 hover:underline mr-3">Allocate</button>
+                    <button onClick={() => handleDelete()} className="text-red-600 hover:underline">Delete</button>
                   </td>
                 </tr>
               ))}
@@ -144,6 +184,15 @@ const RetailerCitizensPage: React.FC = () => {
           onClose={() => { setSelected(null); load(); }}
           onSaved={() => load()}
           onDeleted={() => load()}
+        />
+      )}
+
+      {allocatingFor && (
+        <AllocateTransactionModal
+          open={!!allocatingFor}
+          citizen={allocatingFor}
+          onClose={() => setAllocatingFor(null)}
+          onCreated={() => load()}
         />
       )}
     </div>

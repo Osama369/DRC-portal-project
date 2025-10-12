@@ -103,3 +103,27 @@ export default defineConfig([
   },
 ])
 ```
+
+## Supabase setup
+
+Create a `.env` file at the project root (copy `.env.example`) with your Supabase project values:
+
+```
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_ANON_KEY=public-anon-key
+VITE_SUPABASE_STORAGE_BUCKET=documents
+```
+
+The project includes a small Supabase wrapper at `src/lib/supabaseClient.ts`. It initializes the client from the Vite env vars and exports helpers for uploads and retrieving public URLs. Example usage:
+
+```ts
+import supabase, { uploadToDefaultBucket, getPublicUrl } from './src/lib/supabaseClient';
+
+// upload file
+const publicUrl = await uploadToDefaultBucket('applications/user-123/cnic.png', file);
+
+// get public URL for an existing file path
+const url = getPublicUrl('documents', 'applications/user-123/cnic.png');
+```
+
+Do not commit your `.env` file. Use Supabase Storage for documents and Supabase Auth for user management in production.

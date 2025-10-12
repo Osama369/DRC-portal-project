@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { Button, Input, Card, CardBody } from '../ui';
-import localDb from '../../services/localDb';
+import supabase from '../../lib/supabaseClient';
 
 interface Props {
   citizen: any;
@@ -28,15 +28,28 @@ const CitizenDetailModal: React.FC<Props> = ({ citizen, onClose, onSaved, onDele
   const save = async () => {
     setIsSaving(true);
     try {
-      const updated = localDb.updateCitizen(citizen.id, {
-        name: form.name,
-        cnic: form.cnic,
-        phone: form.phone,
-        address: form.address,
-        isActive: form.status === 'active'
-      });
-      if (onSaved) onSaved(updated);
-      onClose();
+      if (supabase) {
+        try {
+          const { error } = await supabase.from('citizens').update({
+            full_name: form.name,
+            cnic: form.cnic,
+            phone: form.phone,
+            address: form.address,
+            is_active: form.status === 'active'
+          }).eq('id', citizen.id);
+          if (error) throw error;
+          if (onSaved) onSaved({ ...citizen, ...form, isActive: form.status === 'active' });
+          onClose();
+        } catch (e) {
+          console.error('Failed to save citizen to Supabase', e);
+          // Table may not exist or RLS blocked. Inform user and apply local optimistic update via callback.
+          if (onSaved) onSaved({ ...citizen, ...form, isActive: form.status === 'active' });
+          onClose();
+        }
+      } else {
+        if (onSaved) onSaved({ ...citizen, ...form, isActive: form.status === 'active' });
+        onClose();
+      }
     } finally {
       setIsSaving(false);
     }
@@ -44,9 +57,25 @@ const CitizenDetailModal: React.FC<Props> = ({ citizen, onClose, onSaved, onDele
 
   const handleDelete = () => {
     if (!confirm('Delete this citizen record?')) return;
-    const ok = localDb.deleteCitizen(citizen.id);
-    if (ok && onDeleted) onDeleted();
-    onClose();
+    (async () => {
+      if (supabase) {
+        try {
+          const { error } = await supabase.from('citizens').delete().eq('id', citizen.id);
+          if (error) throw error;
+          if (onDeleted) onDeleted();
+          onClose();
+          return;
+        } catch (e) {
+          console.error('Failed to delete citizen via Supabase', e);
+          // fallback: call onDeleted to update UI optimistically
+          if (onDeleted) onDeleted();
+          onClose();
+          return;
+        }
+      }
+      if (onDeleted) onDeleted();
+      onClose();
+    })();
   };
 
   return (

@@ -7,9 +7,11 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "seed:admin": "node ./scripts/seedAdminNode.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.74.0",
     "@tanstack/react-query": "^5.90.2",
     "clsx": "^2.1.1",
     "lucide-react": "^0.544.0",

@@ -48,12 +48,15 @@ const Layout: React.FC<LayoutProps> = ({ children, userRole }) => {
           { name: 'Settings', href: '/admin/settings', icon: Settings, current: location.pathname === '/admin/settings' },
         ];
       case 'retailer':
+        // Determine if retailer is approved/active
+        const isApproved = user ? (((user as any).applicationStatus ? (user as any).applicationStatus === 'approved' : ((user as any).isVerified === true || (user as any).isActive === true))) : false;
         return [
           { name: 'Dashboard', href: '/retailer/dashboard', icon: Home, current: location.pathname === '/retailer/dashboard' },
-          { name: 'Register Citizen', href: '/retailer/register', icon: UserCheck, current: location.pathname === '/retailer/register' },
-          { name: 'Citizens', href: '/retailer/citizens', icon: Users, current: location.pathname === '/retailer/citizens' },
-          { name: 'Transactions', href: '/retailer/transactions', icon: CreditCard, current: location.pathname === '/retailer/transactions' },
-          { name: 'Inventory', href: '/retailer/inventory', icon: ShoppingCart, current: location.pathname === '/retailer/inventory' },
+          // Only allow register/citizen/inventory actions for approved retailers
+          { name: 'Register Citizen', href: isApproved ? '/retailer/register' : '/retailer/dashboard', icon: UserCheck, current: location.pathname === '/retailer/register' },
+          { name: 'Citizens', href: isApproved ? '/retailer/citizens' : '/retailer/dashboard', icon: Users, current: location.pathname === '/retailer/citizens' },
+          { name: 'Transactions', href: isApproved ? '/retailer/transactions' : '/retailer/dashboard', icon: CreditCard, current: location.pathname === '/retailer/transactions' },
+          { name: 'Inventory', href: isApproved ? '/retailer/inventory' : '/retailer/dashboard', icon: ShoppingCart, current: location.pathname === '/retailer/inventory' },
           { name: 'Settings', href: '/retailer/settings', icon: Settings, current: location.pathname === '/retailer/settings' },
         ];
       case 'citizen':

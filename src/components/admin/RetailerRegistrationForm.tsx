@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, MapPin, Upload, FileText } from 'lucide-react';
+import { X, MapPin } from 'lucide-react';
 import { Button, Input, Card, CardHeader, CardBody } from '../ui';
 import type { RetailerApplication } from '../../types';
 
@@ -22,11 +22,17 @@ const RetailerRegistrationForm: React.FC<RetailerRegistrationFormProps> = ({
     storeName: '',
     storeAddress: '',
     licenseNumber: '',
+    password: '',
     location: {
       latitude: 0,
       longitude: 0
     }
   });
+
+  const [cnicCopyFile, setCnicCopyFile] = useState<File | null>(null);
+  const [licenseCopyFile, setLicenseCopyFile] = useState<File | null>(null);
+  const [storePictures, setStorePictures] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<{ cnic?: string; license?: string; pictures: string[] }>({ pictures: [] });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -91,16 +97,40 @@ const RetailerRegistrationForm: React.FC<RetailerRegistrationFormProps> = ({
     if (validateForm()) {
       const applicationData: Partial<RetailerApplication> = {
         ...formData,
-        status: 'approved', // Admin direct registration is auto-approved
+        status: 'pending', // Admin added registration should be pending for consistency
         appliedAt: new Date().toISOString(),
-        reviewedAt: new Date().toISOString(),
+        // documents may include File objects (will be handled by caller)
         documents: {
-          cnicCopy: '',
-          licenseCopy: '',
-          storePictures: []
-        }
+          cnicCopy: cnicCopyFile,
+          licenseCopy: licenseCopyFile,
+          storePictures: storePictures
+        } as any
       };
-      onSubmit(applicationData);
+      onSubmit(applicationData as any);
+    }
+  };
+
+  const handleCnicFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) {
+      setCnicCopyFile(f);
+      setPreviews(prev => ({ ...prev, cnic: URL.createObjectURL(f) }));
+    }
+  };
+
+  const handleLicenseFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) {
+      setLicenseCopyFile(f);
+      setPreviews(prev => ({ ...prev, license: URL.createObjectURL(f) }));
+    }
+  };
+
+  const handleStorePictures = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (files.length) {
+      setStorePictures(prev => [...prev, ...files]);
+      setPreviews(prev => ({ ...prev, pictures: [...prev.pictures, ...files.map(f => URL.createObjectURL(f))] }));
     }
   };
 
@@ -184,6 +214,15 @@ const RetailerRegistrationForm: React.FC<RetailerRegistrationFormProps> = ({
                 />
 
                 <Input
+                  label="Choose a Password"
+                  name="password"
+                  type="password"
+                  value={formData.password}
+                  onChange={handleInputChange}
+                  placeholder="Minimum 6 characters"
+                />
+
+                <Input
                   label="Phone Number"
                   name="phone"
                   value={formData.phone}
@@ -232,6 +271,32 @@ const RetailerRegistrationForm: React.FC<RetailerRegistrationFormProps> = ({
                 placeholder="Complete store address with area and city"
                 required
               />
+
+              {/* Document uploads */}
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-gray-700">Documents</label>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs text-gray-600">CNIC Copy</label>
+                    <input type="file" accept="image/*,application/pdf" onChange={handleCnicFile} />
+                    {previews.cnic && <img src={previews.cnic} alt="cnic" className="mt-2 h-20 object-contain" />}
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600">License Copy</label>
+                    <input type="file" accept="image/*,application/pdf" onChange={handleLicenseFile} />
+                    {previews.license && <img src={previews.license} alt="license" className="mt-2 h-20 object-contain" />}
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600">Store Pictures</label>
+                    <input type="file" accept="image/*" multiple onChange={handleStorePictures} />
+                    <div className="flex gap-2 mt-2">
+                      {previews.pictures.map((src, idx) => (
+                        <img key={idx} src={src} alt={`pic-${idx}`} className="h-16 object-cover rounded" />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
 
               {/* Location */}
               <div className="space-y-2">
