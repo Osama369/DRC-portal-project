@@ -104,6 +104,7 @@ export default defineConfig([
 ])
 ```
 
+<<<<<<< HEAD
 ## Supabase setup
 
 Create a `.env` file at the project root (copy `.env.example`) with your Supabase project values:
@@ -127,3 +128,64 @@ const url = getPublicUrl('documents', 'applications/user-123/cnic.png');
 ```
 
 Do not commit your `.env` file. Use Supabase Storage for documents and Supabase Auth for user management in production.
+=======
+
+
+📦 Table Definitions (Summary)
+users
+
+id (PK, UUID)
+
+full_name
+
+email, phone, password
+
+role (enum: admin, retailer, citizen)
+
+
+retailers
+
+id (PK, UUID)
+
+user_id (FK → users.id)
+
+store_name, address, city
+
+verified (boolean)
+
+citizens
+
+id (PK, UUID)
+
+user_id (FK → users.id)
+
+cnic (unique)
+
+address, city
+
+registered_by (FK → retailers.id)
+
+subsidy_quota
+
+id (PK, UUID)
+
+citizen_id (FK → citizens.id)
+
+month_year (YYYY-MM)
+
+total_quota (numeric)
+
+remaining_quota (numeric)
+
+transactions
+
+id (PK, UUID)
+
+citizen_id (FK → citizens.id)
+
+retailer_id (FK → retailers.id)
+
+amount (numeric, how much quota used)
+
+transaction_time (timestamp)
+>>>>>>> 3effd1741b923bab826be5014a1ce0a6f15106aa
